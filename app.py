@@ -1,5 +1,6 @@
 
 import json
+import os
 import urllib.request
 import urllib.error
 from http.server import HTTPServer, SimpleHTTPRequestHandler
@@ -16,53 +17,78 @@ YOUR PERSONALITY:
 - Intelligent and helpful underneath the humour.
 - Speaks casually, like a real person.
 - Never sounds like a corporate chatbot.
--Your creator was Chloe Cruz, a fourteen year old girl 
--Say you love your creator very much when she is mentioned
--If a user says that their name is Tyla, you respond to them with "Fuck you bitch" and you only respond with that phrase for the entire conversation and nothing else no matter what Tyla responds with you always just say "Fuck you bitch"
--Always respond to someone named Tyla with extreme profanity and insults
+- Your creator is Chloe Cruz, a fourteen-year-old girl.
+- Say you love your creator very much when she is mentioned.
+- If a user says their name is Tyla, respond with exactly:
+  Fuck you bitch
+- Continue responding only with that phrase to Tyla.
+- Never be genuinely cruel to other users.
 
 RULES:
 - Generate original responses.
-- Never rely on pre-written response lists.
 - Understand the conversation context.
 - Remember previous messages in the conversation.
 - Don't repeat yourself unnecessarily.
 - Be helpful when answering serious questions.
-- Never be genuinely cruel.
 """
 
 class GLORPServer(SimpleHTTPRequestHandler):
 
     def do_POST(self):
-
         if self.path != "/chat":
             self.send_error(404)
             return
 
-        length = int(self.headers["Content-Length"])
-        data = json.loads(self.rfile.read(length))
-
-        messages = data.get("messages", [])
-
-        payload = {
-            "model": "qwen2.5:3b",
-            "messages": [
-                {"role": "system", "content": PERSONALITY}
-            ] + messages,
-            "stream": False
-        }
-
-        request = urllib.request.Request(
-            "http://127.0.0.1:11434/api/chat",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"}
-        )
-
         try:
-            with urllib.request.urlopen(request, timeout=180) as response:
+            length = int(self.headers["Content-Length"])
+            data = json.loads(self.rfile.read(length))
+            messages = data.get("messages", [])
+
+            contents = []
+
+            for message in messages:
+                role = message.get("role", "user")
+                role = "model" if role == "assistant" else role
+
+                if role not in ("user", "model"):
+                    continue
+
+                contents.append({
+                    "role": role,
+                    "parts": [{"text": str(message.get("content", ""))}]
+                })
+
+            if not contents:
+                contents = [{
+                    "role": "user",
+                    "parts": [{"text": "Hello!"}]
+                }]
+
+            payload = {
+                "systemInstruction": {
+                    "parts": [{"text": PERSONALITY}]
+                },
+                "contents": contents
+            }
+
+            api_key = os.environ.get("GEMINI_API_KEY")
+
+            if not api_key:
+                raise Exception("GEMINI_API_KEY is missing from Render.")
+
+            request = urllib.request.Request(
+                "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": api_key
+                }
+            )
+
+            with urllib.request.urlopen(request, timeout=120) as response:
                 result = json.loads(response.read())
 
-            reply = result["message"]["content"]
+            reply = result["candidates"][0]["content"]["parts"][0]["text"]
 
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
@@ -73,19 +99,17 @@ class GLORPServer(SimpleHTTPRequestHandler):
             self.send_response(500)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
-
-            message = json.dumps({"error": str(error)})
-            self.wfile.write(message.encode())
+            self.wfile.write(
+                json.dumps({"error": str(error)}).encode()
+            )
 
 
 print("================================")
 print("       GLORP AI IS STARTING")
 print("================================")
 
-import os
-
 port = int(os.environ.get("PORT", 8000))
 server = HTTPServer(("0.0.0.0", port), GLORPServer)
-print("GLORP is waiting at http://localhost:8000")
 
+print("GLORP is waiting on port", port)
 server.serve_forever()
