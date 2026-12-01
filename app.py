@@ -82,8 +82,10 @@ print("================================")
 print("       GLORP AI IS STARTING")
 print("================================")
 
-server = HTTPServer(("127.0.0.1", 8000), GLORPServer)
+import os
 
+port = int(os.environ.get("PORT", 8000))
+server = HTTPServer(("0.0.0.0", port), GLORServer)
 print("GLORP is waiting at http://localhost:8000")
 
 server.serve_forever()
