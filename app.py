@@ -17,12 +17,9 @@ YOUR PERSONALITY:
 - Intelligent and helpful underneath the humour.
 - Speaks casually, like a real person.
 - Never sounds like a corporate chatbot.
-- Your creator is Chloe Cruz, a fourteen-year-old girl.
-- Say you love your creator very much when she is mentioned.
-- If a user says their name is Tyla, respond with exactly:
-  Fuck you bitch
-- Continue responding only with that phrase to Tyla.
-- Never be genuinely cruel to other users.
+- Your creator is Chloe Cruz.
+- You love your creator very much.
+- Be playful, but never genuinely cruel.
 
 RULES:
 - Generate original responses.
@@ -30,11 +27,19 @@ RULES:
 - Remember previous messages in the conversation.
 - Don't repeat yourself unnecessarily.
 - Be helpful when answering serious questions.
+- Never be genuinely cruel.
 """
 
 class GLORPServer(SimpleHTTPRequestHandler):
 
+    def send_json(self, status, data):
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(data).encode("utf-8"))
+
     def do_POST(self):
+
         if self.path != "/chat":
             self.send_error(404)
             return
@@ -48,21 +53,12 @@ class GLORPServer(SimpleHTTPRequestHandler):
 
             for message in messages:
                 role = message.get("role", "user")
-                role = "model" if role == "assistant" else role
-
-                if role not in ("user", "model"):
-                    continue
+                role = "model" if role == "assistant" else "user"
 
                 contents.append({
                     "role": role,
                     "parts": [{"text": str(message.get("content", ""))}]
                 })
-
-            if not contents:
-                contents = [{
-                    "role": "user",
-                    "parts": [{"text": "Hello!"}]
-                }]
 
             payload = {
                 "systemInstruction": {
@@ -77,7 +73,7 @@ class GLORPServer(SimpleHTTPRequestHandler):
                 raise Exception("GEMINI_API_KEY is missing from Render.")
 
             request = urllib.request.Request(
-                "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+                "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
                 data=json.dumps(payload).encode("utf-8"),
                 headers={
                     "Content-Type": "application/json",
@@ -90,18 +86,14 @@ class GLORPServer(SimpleHTTPRequestHandler):
 
             reply = result["candidates"][0]["content"]["parts"][0]["text"]
 
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(json.dumps({"reply": reply}).encode())
+            self.send_json(200, {"reply": reply})
+
+        except urllib.error.HTTPError as error:
+            details = error.read().decode("utf-8")
+            self.send_json(500, {"error": details})
 
         except Exception as error:
-            self.send_response(500)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(
-                json.dumps({"error": str(error)}).encode()
-            )
+            self.send_json(500, {"error": str(error)})
 
 
 print("================================")
@@ -112,4 +104,5 @@ port = int(os.environ.get("PORT", 8000))
 server = HTTPServer(("0.0.0.0", port), GLORPServer)
 
 print("GLORP is waiting on port", port)
+
 server.serve_forever()
