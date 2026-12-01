@@ -85,7 +85,7 @@ print("================================")
 import os
 
 port = int(os.environ.get("PORT", 8000))
-server = HTTPServer(("0.0.0.0", port), GLORServer)
+server = HTTPServer(("0.0.0.0", port), GLORPServer)
 print("GLORP is waiting at http://localhost:8000")
 
 server.serve_forever()
