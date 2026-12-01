@@ -1,0 +1,175 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>GLORP AI</title>
+
+    <style>
+        body {
+            background: #171421;
+            color: white;
+            font-family: Arial;
+            text-align: center;
+        }
+
+        h1 {
+            color: #b58aff;
+            font-size: 50px;
+        }
+
+        .subtitle {
+            color: #aaa;
+        }
+
+        #chat {
+            background: #242033;
+            width: 75%;
+            height: 450px;
+            margin: 30px auto;
+            padding: 20px;
+            border-radius: 15px;
+            overflow-y: auto;
+            text-align: left;
+        }
+
+        .user {
+            color: #b58aff;
+            margin: 15px;
+        }
+
+        .glor {
+            color: white;
+            margin: 15px;
+        }
+
+        input {
+            width: 55%;
+            padding: 15px;
+            border-radius: 20px;
+            border: none;
+        }
+
+        button {
+            padding: 15px 25px;
+            background: #9565e8;
+            color: white;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #b58aff;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>GLORP</h1>
+    <p class="subtitle">Your favourite sarcastic AI.</p>
+
+    <div id="chat">
+        <p class="glorp"><b>GLORP:</b> Oh great. You're here.</p>
+    </div>
+
+    <input id="message" placeholder="Talk to GLORP...">
+    <button onclick="sendMessage()">Send</button>
+
+    <script>
+
+        let history = [];
+
+        async function sendMessage() {
+
+            let input = document.getElementById("message");
+            let chat = document.getElementById("chat");
+
+            let message = input.value.trim();
+
+            if (!message) return;
+
+            input.value = "";
+
+            addMessage("YOU", message, "user");
+
+            history.push({
+                role: "user",
+                content: message
+            });
+
+            let loading = document.createElement("p");
+            loading.className = "glorp";
+            loading.textContent = "GLORP is thinking...";
+            chat.appendChild(loading);
+
+            try {
+
+                let response = await fetch("/chat", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        messages: history
+                    })
+                });
+
+                let data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || "AI error");
+                }
+
+                loading.remove();
+
+                history.push({
+                    role: "assistant",
+                    content: data.reply
+                });
+
+                addMessage("GLORP", data.reply, "glorp");
+
+            } catch (error) {
+
+                loading.textContent =
+                    "GLORP: Something went wrong. My brain has apparently exploded.";
+
+                console.error(error);
+
+            }
+
+        }
+
+        function addMessage(name, text, type) {
+
+            let chat = document.getElementById("chat");
+
+            let message = document.createElement("p");
+            message.className = type;
+
+            let bold = document.createElement("b");
+            bold.textContent = name + ": ";
+
+            message.appendChild(bold);
+            message.appendChild(document.createTextNode(text));
+
+            chat.appendChild(message);
+
+            chat.scrollTop = chat.scrollHeight;
+
+        }
+
+        document.getElementById("message").addEventListener(
+            "keydown",
+            function(event) {
+                if (event.key === "Enter") {
+                    sendMessage();
+                }
+            }
+        );
+
+    </script>
+
+</body>
+</html>
