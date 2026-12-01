@@ -1,0 +1,2 @@
+# GLORP
+My amazing AI
