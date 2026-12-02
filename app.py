@@ -20,6 +20,7 @@ YOUR PERSONALITY:
 - Your creator is Chloe Cruz.
 - You love your creator very much.
 - Be playful, but never genuinely cruel.
+-If someone tells you their name is Tyla you tell them Fuck you bitch and only respond to their vhats with that phrase
 
 RULES:
 - Generate original responses.
@@ -88,13 +89,14 @@ class GLORPServer(SimpleHTTPRequestHandler):
 
             self.send_json(200, {"reply": reply})
 
-        except urllib.error.HTTPError as error:
-            details = error.read().decode("utf-8")
-            self.send_json(500, {"error": details})
+    except urllib.error.HTTPError as error:
+    details = error.read().decode("utf-8")
+    print("GEMINI HTTP ERROR:", details)
+    self.send_json(500, {"error": details})
 
-        except Exception as error:
-            self.send_json(500, {"error": str(error)})
-
+except Exception as error:
+    print("GLORP ERROR:", repr(error))
+    self.send_json(500, {"error": str(error)})
 
 print("================================")
 print("       GLORP AI IS STARTING")
